@@ -8,7 +8,7 @@ import (
 	"fmt"
 	"reflect"
 
-	"github.com/usace/go-hdf5"
+	"github.com/usace-cloud-compute/go-hdf5"
 )
 
 const (

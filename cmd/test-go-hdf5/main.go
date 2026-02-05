@@ -7,7 +7,7 @@ package main
 import (
 	"fmt"
 
-	"github.com/usace/go-hdf5"
+	"github.com/usace-cloud-compute/go-hdf5"
 )
 
 func main() {

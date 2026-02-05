@@ -16,7 +16,7 @@ import (
 	"reflect"
 	"unsafe"
 
-	"github.com/usace/go-hdf5/cmem"
+	"github.com/usace-cloud-compute/go-hdf5/cmem"
 )
 
 // Table is an hdf5 packet-table.
