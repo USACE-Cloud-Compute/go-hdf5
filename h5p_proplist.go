@@ -5,6 +5,7 @@
 package hdf5
 
 // #include "hdf5.h"
+// #include "H5FDros3.h"
 // #include <stdlib.h>
 // #include <string.h>
 // static inline hid_t _go_hdf5_H5P_DEFAULT() { return H5P_DEFAULT; }
@@ -26,6 +27,7 @@ import "C"
 import (
 	"compress/zlib"
 	"fmt"
+	"log/slog"
 	"unsafe"
 )
 
@@ -142,16 +144,18 @@ func (p *PropList) Copy() (*PropList, error) {
 	return newPropList(hid), nil
 }
 
-//configuration for AWS prop list
+// configuration for AWS prop list
 type H5FD_ROS3_FAPL struct {
 	Version               int32
 	Authenticate          bool
 	AWS_REGION            string
 	AWS_ACCESS_KEY_ID     string
 	AWS_SECRET_ACCESS_KEY string
+	AWS_ENDPOINT          string
+	AWS_SESSION_TOKEN     string
 }
 
-//Sets the ROS3 props for a file handle
+// Sets the ROS3 props for a file handle
 func H5PsetFaplRos3d(pl *PropList, ros3 H5FD_ROS3_FAPL) error {
 
 	region := C.CString(ros3.AWS_REGION)
@@ -172,5 +176,29 @@ func H5PsetFaplRos3d(pl *PropList, ros3 H5FD_ROS3_FAPL) error {
 	)
 
 	C.H5Pset_fapl_ros3(C.hid_t(pl.id), &ros3_fa)
+
+	if ros3.AWS_SESSION_TOKEN != "" {
+		token := C.CString(ros3.AWS_SESSION_TOKEN)
+		defer C.free(unsafe.Pointer(token))
+
+		if status := C.H5Pset_fapl_ros3_token(C.hid_t(pl.id), token); status < 0 {
+			return fmt.Errorf("H5Pset_fapl_ros3_token failed with status: %d", status)
+		}
+	}
+
+	if ros3.AWS_ENDPOINT != "" {
+		slog.Info("setting alt endpoint", "endpoint", ros3.AWS_ENDPOINT)
+		endpoint := C.CString(ros3.AWS_ENDPOINT)
+		defer C.free(unsafe.Pointer(endpoint))
+
+		if err := C.H5Pset_fapl_ros3_endpoint(C.hid_t(pl.id), endpoint); err < 0 {
+			return fmt.Errorf("H5Pset_fapl_ros3_endpoint failed with status %d", err)
+		}
+	}
+
 	return nil
 }
+
+/*
+
+ */

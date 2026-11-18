@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"log/slog"
 	"os"
 	"reflect"
 	"strconv"
@@ -16,8 +17,27 @@ import (
 const (
 	DEFAULT_ACCESS_KEY = "AWS_ACCESS_KEY_ID"
 	DEFAULT_SECRET_KEY = "AWS_SECRET_ACCESS_KEY"
-	DEFAULT_REGION     = "AWS_DEFAULT_REGION"
+	DEFAULT_REGION     = "AWS_REGION"
+	ALT_ENDPOINT       = "ALT_ENDPOINT"
 )
+
+func OpenS3File(url string, ros3_fa hdf5.H5FD_ROS3_FAPL) (*hdf5.File, error) {
+
+	if ros3_fa.Version == 0 {
+		ros3_fa.Version = 1
+	}
+	fapl_id, err := hdf5.NewPropList(hdf5.P_FILE_ACCESS)
+	if err != nil {
+		return nil, err
+	}
+	hdf5.H5PsetFaplRos3d(fapl_id, ros3_fa)
+
+	f, err := hdf5.OpenFileWithProp(url, hdf5.F_ACC_RDONLY, fapl_id)
+	if err != nil {
+		return nil, fmt.Errorf("failed opening %s: %s", url, err)
+	}
+	return f, nil
+}
 
 func OpenFile(url ...string) (*hdf5.File, error) {
 	switch len(url) {
@@ -34,17 +54,24 @@ func openFileWithPrefix(url string, profile string) (*hdf5.File, error) {
 	var f *hdf5.File
 	var err error
 
-	if strings.HasPrefix(url, "https") {
+	if strings.HasPrefix(url, "http") {
 
 		fapl_id, _ := hdf5.NewPropList(hdf5.P_FILE_ACCESS)
 		region := os.Getenv(keyname(DEFAULT_REGION, profile))
 
 		ros3_fa := hdf5.H5FD_ROS3_FAPL{
 			Version:               1,
-			Authenticate:          true,
 			AWS_REGION:            region,
 			AWS_ACCESS_KEY_ID:     os.Getenv(keyname(DEFAULT_ACCESS_KEY, profile)),
 			AWS_SECRET_ACCESS_KEY: os.Getenv(keyname(DEFAULT_SECRET_KEY, profile)),
+			AWS_ENDPOINT:          os.Getenv(keyname(ALT_ENDPOINT, profile)),
+		}
+
+		if ros3_fa.AWS_SECRET_ACCESS_KEY != "" {
+			slog.Info("using AWS static credentials")
+			ros3_fa.Authenticate = true
+		} else {
+			slog.Info("using AWS default credential provider")
 		}
 
 		hdf5.H5PsetFaplRos3d(fapl_id, ros3_fa)
