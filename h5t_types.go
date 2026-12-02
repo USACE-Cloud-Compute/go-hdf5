@@ -203,7 +203,15 @@ type ArrayType struct {
 // arraytype must be closed by the user when it is no longer needed.
 func NewArrayType(base_type *Datatype, dims []int) (*ArrayType, error) {
 	ndims := C.uint(len(dims))
-	c_dims := (*C.hsize_t)(unsafe.Pointer(&dims[0]))
+	// Copy dims into C memory: H5Tarray_create2 only validates the
+	// pointer, so a Go slice that gets collected would be silently
+	// ignored and the array type would be created with default dims.
+	c_dims := (*C.hsize_t)(C.malloc(C.size_t(len(dims)) * C.size_t(unsafe.Sizeof(C.hsize_t(0)))))
+	defer C.free(unsafe.Pointer(c_dims))
+	c_dimsCopy := (*[1 << 20]C.hsize_t)(unsafe.Pointer(c_dims))
+	for i, d := range dims {
+		c_dimsCopy[i] = C.hsize_t(d)
+	}
 
 	hid := C.H5Tarray_create2(base_type.id, ndims, c_dims)
 	if err := checkID(hid); err != nil {
@@ -491,12 +499,13 @@ func (t *Datatype) hasIllegalGoPointer() bool {
 }
 
 func getArrayDims(dt reflect.Type) []int {
+	// Walk nested array types only; stop at the first non-array
+	// element type. (Recursing past an array's non-array elem used to
+	// produce bogus trailing 1-dims, e.g. [2]T -> [2, 1].)
 	result := []int{}
-	if dt.Kind() == reflect.Array {
+	for dt.Kind() == reflect.Array {
 		result = append(result, dt.Len())
-		for _, dim := range getArrayDims(dt.Elem()) {
-			result = append(result, dim)
-		}
+		dt = dt.Elem()
 	}
 	return result
 }
