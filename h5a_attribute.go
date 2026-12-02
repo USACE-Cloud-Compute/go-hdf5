@@ -183,7 +183,7 @@ func parseStringBufferToMatrix(buffer string, stringlen int, rows int, cols int)
 	for i := 0; i < rows; i++ {
 		matrixrow := make([]string, cols)
 		for j := 0; j < cols; j++ {
-			position := (i*2 + j) * stringlen
+			position := (i*cols + j) * stringlen
 			matrixrow[j] = strings.TrimSpace(buffer[position : position+stringlen])
 		}
 		matrix[i] = matrixrow
